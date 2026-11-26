@@ -391,17 +391,19 @@ export class Controller
     return result;
   };
   canRedo(): boolean {
-    return this.model.canRedo();
+    return !this.readonly && this.model.canRedo();
   }
   canUndo(): boolean {
-    return this.model.canUndo();
+    return !this.readonly && this.model.canUndo();
   }
   undo() {
+    if (this.readonly) return;
     this.model.undo();
     this.changeSet.add('undo');
     this.emitChange();
   }
   redo() {
+    if (this.readonly) return;
     this.model.redo();
     this.changeSet.add('redo');
     this.emitChange();

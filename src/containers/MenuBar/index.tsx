@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useState } from 'react';
+import React, { memo, useCallback, useState, useSyncExternalStore } from 'react';
 import { MdUndo, MdRedo } from 'react-icons/md';
 import { Menu, MenuItem, Button } from '../../components';
 import { importXLSX, exportToXLSX, exportToCsv, importCSV } from '../Excel';
@@ -41,6 +41,12 @@ export const MenuBarContainer: React.FunctionComponent<Props> = memo(
     hideFileMenu,
   }) => {
     const { controller, provider } = useExcel();
+    const subscribeReadOnly = useCallback(
+      (notify: () => void) => controller.on('readOnlyChange', notify),
+      [controller],
+    );
+    const getReadOnly = useCallback(() => controller.getReadOnly(), [controller]);
+    const readOnly = useSyncExternalStore(subscribeReadOnly, getReadOnly, getReadOnly);
     const canUndo = useCoreStore((s) => s.canUndo);
     const canRedo = useCoreStore((s) => s.canRedo);
     const [visible, setVisible] = useState(false);
@@ -97,7 +103,7 @@ export const MenuBarContainer: React.FunctionComponent<Props> = memo(
           <div className={styles['quick-access']} data-testid="menubar-quick-access">
             <Button
               type="toolbar"
-              disabled={!canUndo}
+              disabled={readOnly || !canUndo}
               onClick={handleUndo}
               testId="menubar-undo"
               title={i18n.t('toolbar-undo')}
@@ -107,7 +113,7 @@ export const MenuBarContainer: React.FunctionComponent<Props> = memo(
             </Button>
             <Button
               type="toolbar"
-              disabled={!canRedo}
+              disabled={readOnly || !canRedo}
               onClick={handleRedo}
               testId="menubar-redo"
               title={i18n.t('toolbar-redo')}

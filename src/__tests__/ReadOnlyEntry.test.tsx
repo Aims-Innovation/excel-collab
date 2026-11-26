@@ -116,6 +116,28 @@ describe('Y1-182 read-only cell entry', () => {
     expect(screen.queryByTestId('formula-editor')).not.toBeInTheDocument();
   });
 
+  it('preserves undo and redo history while Preview is active', () => {
+    const range = controller.getActiveRange().range;
+    controller.getHooks().doc.transact(() => controller.setCellValue('edited', range));
+    controller.setReadOnly(true);
+    expect(controller.canUndo()).toBe(false);
+    controller.undo();
+    expect(controller.getCell(range)?.value).toBe('edited');
+    controller.setReadOnly(false);
+    expect(controller.canUndo()).toBe(true);
+    controller.undo();
+    const previous = controller.getCell(range)?.value;
+    expect(previous).not.toBe('edited');
+    controller.setReadOnly(true);
+    expect(controller.canRedo()).toBe(false);
+    controller.redo();
+    expect(controller.getCell(range)?.value).toBe(previous);
+    controller.setReadOnly(false);
+    expect(controller.canRedo()).toBe(true);
+    controller.redo();
+    expect(controller.getCell(range)?.value).toBe('edited');
+  });
+
   it('keeps read-only arrow navigation available', () => {
     controller.setReadOnly(true);
     unregister = registerGlobalEvent(controller, () => {});
