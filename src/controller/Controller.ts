@@ -390,11 +390,13 @@ export class Controller
     const result = this.model.getCell(range);
     return result;
   };
+  // The canvas caches stack availability even while navigating in Preview. Mode gates
+  // the actions separately so returning to Edit can use the existing stack immediately.
   canRedo(): boolean {
-    return !this.readonly && this.model.canRedo();
+    return this.model.canRedo();
   }
   canUndo(): boolean {
-    return !this.readonly && this.model.canUndo();
+    return this.model.canUndo();
   }
   undo() {
     if (this.readonly) return;

@@ -1,11 +1,14 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { initController } from '../controller';
+import { MenuBarContainer } from '../containers/MenuBar';
 import { FormulaBarContainer } from '../containers/FormulaBar';
 import { StateContext, useActiveCell, useCoreStore } from '../containers/store';
 import { registerGlobalEvent } from '../canvas/event';
 import { MainHandler } from '../containers/canvas/event/main';
 import { EditorStatus, IController, EventData } from '../types';
+
+jest.mock('../containers/Excel', () => ({}));
 
 let controller: IController;
 let unregister: (() => void) | undefined;
@@ -119,22 +122,38 @@ describe('Y1-182 read-only cell entry', () => {
   it('preserves undo and redo history while Preview is active', () => {
     const range = controller.getActiveRange().range;
     controller.getHooks().doc.transact(() => controller.setCellValue('edited', range));
-    controller.setReadOnly(true);
-    expect(controller.canUndo()).toBe(false);
+    const updateHistoryButtons = () => useCoreStore.setState({
+      canUndo: controller.canUndo(), canRedo: controller.canRedo(),
+    });
+    updateHistoryButtons();
+    render(<StateContext.Provider value={{ controller }}>
+      <MenuBarContainer hideFileMenu hideUser hideI18n hideTheme />
+    </StateContext.Provider>);
+    const undo = screen.getByTestId('menubar-undo');
+    const redo = screen.getByTestId('menubar-redo');
+    expect(undo).toBeEnabled();
+    act(() => {
+      controller.setReadOnly(true);
+      updateHistoryButtons();
+    });
+    expect(undo).toBeDisabled();
     controller.undo();
     expect(controller.getCell(range)?.value).toBe('edited');
-    controller.setReadOnly(false);
-    expect(controller.canUndo()).toBe(true);
-    controller.undo();
+    act(() => controller.setReadOnly(false));
+    expect(undo).toBeEnabled();
+    fireEvent.click(undo);
     const previous = controller.getCell(range)?.value;
     expect(previous).not.toBe('edited');
-    controller.setReadOnly(true);
-    expect(controller.canRedo()).toBe(false);
+    act(() => {
+      controller.setReadOnly(true);
+      updateHistoryButtons();
+    });
+    expect(redo).toBeDisabled();
     controller.redo();
     expect(controller.getCell(range)?.value).toBe(previous);
-    controller.setReadOnly(false);
-    expect(controller.canRedo()).toBe(true);
-    controller.redo();
+    act(() => controller.setReadOnly(false));
+    expect(redo).toBeEnabled();
+    fireEvent.click(redo);
     expect(controller.getCell(range)?.value).toBe('edited');
   });
 
